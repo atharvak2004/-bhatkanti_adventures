@@ -256,7 +256,7 @@ export default function Hero() {
           ))}
         </div>
 
-        <div data-sun-wrap className="absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 md:top-[58%]">
+        <div data-sun-wrap className="absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 md:top-[44%] lg:top-[54%]">
           <div
             data-sun
             className="size-[20vmin] rounded-full"
@@ -317,9 +317,13 @@ export default function Hero() {
               strokeLinecap="round"
             />
           </svg>
-          <p data-hero-fade className="mt-5 text-base text-sand/90 [text-shadow:0_2px_14px_rgba(0,0,0,0.7)] md:text-lg">
+          {/* The sun rises behind this line, so it gets a tight dark outline as well as a soft shadow */}
+          <p
+            data-hero-fade
+            className="relative mt-5 text-base font-medium text-bone [text-shadow:0_0_2px_rgba(12,10,9,0.9),0_1px_3px_rgba(12,10,9,0.9),0_2px_18px_rgba(12,10,9,0.8)] md:text-lg"
+          >
             <span className="font-marathi text-xl text-bone md:text-2xl">भटकंती</span>
-            <span className="text-sand/70"> means </span>
+            <span className="text-sand/80"> means </span>
             to wander, with no hurry to arrive.
           </p>
         </div>
