@@ -10,11 +10,11 @@ export default function Home() {
   return (
     <main>
       <Hero />
-      <Story />
       <Treks />
       <Trail />
       <Seasons />
       <Why />
+      <Story />
       <Join />
     </main>
   );

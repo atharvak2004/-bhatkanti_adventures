@@ -1,76 +1,83 @@
 "use client";
 
+import Link from "next/link";
 import { useRef } from "react";
 import { gsap, SplitText, useGSAP, prefersReducedMotion, roomyMasks } from "@/lib/gsap";
 import { steps } from "@/lib/data";
 
-// Elevation profile in a 1440 × 400 box: city road, base village, the climb, the summit.
-const W = 1440;
-const H = 400;
-const PROFILE: [number, number][] = [
-  [0, 372], [120, 362], [240, 354], [360, 334], [420, 306], [480, 300], [540, 272], [600, 282],
-  [660, 242], [720, 216], [780, 226], [860, 176], [920, 160], [980, 172], [1040, 122], [1100, 136],
-  [1160, 92], [1220, 72], [1300, 40], [1340, 56], [1400, 96], [1440, 112],
+const META: { when: string; icon: keyof typeof ICONS }[] = [
+  { when: "Before the weekend", icon: "map" },
+  { when: "Day one, early", icon: "chai" },
+  { when: "On the trail", icon: "boot" },
+  { when: "At the top", icon: "peak" },
 ];
-const LINE = `M${PROFILE.map(([x, y]) => `${x},${y}`).join(" L")}`;
-const AREA = `${LINE} L${W},${H} L0,${H} Z`;
 
-// One checkpoint per step
-const CHECKPOINTS = [
-  { x: 120, label: "Your city" },
-  { x: 420, label: "Base village" },
-  { x: 860, label: "On the trail" },
-  { x: 1300, label: "Summit" },
-];
-const START_X = 120;
-const END_X = 1300;
-
-// Altimeter: Pune (≈560 m) at the start, Kalsubai summit (1,646 m) at the top
-const ALT_LOW = 560;
-const ALT_HIGH = 1646;
-
-const yAt = (x: number) => {
-  for (let i = 1; i < PROFILE.length; i++) {
-    const [x1, y1] = PROFILE[i];
-    if (x1 >= x) {
-      const [x0, y0] = PROFILE[i - 1];
-      return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0 || 1);
-    }
-  }
-  return PROFILE[PROFILE.length - 1][1];
+// Line icons on a 48 × 48 grid, drawn in when their card arrives
+const ICONS = {
+  map: ["M6 12 L18 8 L30 12 L42 8 V36 L30 40 L18 36 L6 40 Z", "M18 8 V36", "M30 12 V40", "M11 30 C15 24 22 28 25 22 S34 18 37 15"],
+  chai: ["M13 15 H35", "M14 15 L17 41 H31 L34 15", "M15.5 24 H32.5", "M20 10 C18 8 22 6 20 3", "M28 10 C26 8 30 6 28 3"],
+  boot: ["M15 5 H27 L28 27 C34 28 41 30 41 36 V41 H8 V34 L15 28 Z", "M8 36 H41", "M16 12 H26", "M16 18 H26"],
+  peak: ["M4 42 L20 16 L27 25 L32 19 L44 42 Z", "M20 16 V4 L31 7.5 L20 11", "M14 32 L20 26 L25 31"],
 };
-const Y_START = yAt(START_X);
-const Y_END = yAt(END_X);
-const altitudeAt = (y: number) => Math.round(ALT_LOW + ((Y_START - y) / (Y_START - Y_END)) * (ALT_HIGH - ALT_LOW));
+
+type Pt = { x: number; y: number };
 
 export default function Trail() {
   const root = useRef<HTMLElement>(null);
 
   useGSAP(
     () => {
-      const panels = gsap.utils.toArray<HTMLElement>("[data-step-panel]");
-      const dots = gsap.utils.toArray<HTMLElement>("[data-checkpoint]");
-      const hiker = root.current!.querySelector<HTMLElement>("[data-hiker]")!;
-      const clip = root.current!.querySelector<SVGRectElement>("[data-trail-clip]")!;
-      const altEl = root.current!.querySelector<HTMLElement>("[data-alt]")!;
-      const countEl = root.current!.querySelector<HTMLElement>("[data-step-count]")!;
+      const route = root.current!.querySelector<HTMLElement>("[data-route]")!;
+      const line = route.querySelector<SVGPathElement>("[data-route-line]")!;
+      const base = route.querySelector<SVGPathElement>("[data-route-base]")!;
+      const measure = route.querySelector<SVGPathElement>("[data-route-measure]")!;
+      const svg = route.querySelector<SVGSVGElement>("svg")!;
+      const trekker = route.querySelector<HTMLElement>("[data-trekker]")!;
+      const pins = gsap.utils.toArray<HTMLElement>("[data-pin]", route);
+      const reduce = prefersReducedMotion();
 
-      const place = (x: number) => {
-        const y = yAt(x);
-        clip.setAttribute("width", String(x));
-        gsap.set(hiker, { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` });
-        altEl.textContent = altitudeAt(y).toLocaleString("en-IN");
+      // The trail is drawn through the real positions of the pins, so it fits any screen size.
+      // Returns how far along the trail (0–1) each pin sits.
+      const build = () => {
+        const box = route.getBoundingClientRect();
+        const pts: Pt[] = pins.map((p) => {
+          const r = p.getBoundingClientRect();
+          return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top };
+        });
+        const wide = window.matchMedia("(min-width: 768px)").matches;
+        // Wind inside the channel between the two card columns (or the gutter on phones)
+        const swing = wide ? 80 : 14;
+
+        let d = `M${pts[0].x},${pts[0].y}`;
+        const lengths = [0];
+        for (let k = 0; k < pts.length - 1; k++) {
+          const p = pts[k];
+          const q = pts[k + 1];
+          // Alternate sides so the trail zigzags like a switchback path
+          const dir = k === 0 || k === pts.length - 2 ? -1 : k % 2 === 1 ? 1 : -1;
+          const a = (k === 0 ? 0.35 : 1) * swing * dir;
+          const dy = q.y - p.y;
+          const seg = `C${p.x + a},${p.y + dy * 0.4} ${q.x + a},${q.y - dy * 0.4} ${q.x},${q.y}`;
+          measure.setAttribute("d", `M${p.x},${p.y} ${seg}`);
+          lengths.push(lengths[k] + measure.getTotalLength());
+          d += ` ${seg}`;
+        }
+        svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+        line.setAttribute("d", d);
+        base.setAttribute("d", d);
+        const total = lengths[lengths.length - 1] || 1;
+        return lengths.map((l) => l / total);
       };
 
-      if (prefersReducedMotion()) {
-        // No pinning: show every step and the finished trail
-        gsap.set(panels, { position: "relative", opacity: 1 });
-        gsap.set(dots, { "--on": 1 });
-        place(END_X);
+      const split = roomyMasks(SplitText.create("[data-trail-title]", { type: "lines", mask: "lines" }));
+
+      if (reduce) {
+        build();
+        gsap.set(pins, { "--on": 1 });
+        gsap.set(trekker, { autoAlpha: 0 });
         return;
       }
 
-      const split = roomyMasks(SplitText.create("[data-trail-title]", { type: "lines", mask: "lines" }));
       gsap.from(split.lines, {
         yPercent: 135,
         duration: 1.1,
@@ -78,182 +85,224 @@ export default function Trail() {
         ease: "power4.out",
         scrollTrigger: { trigger: root.current, start: "top 70%" },
       });
+      gsap.from("[data-trail-sub]", {
+        y: 24,
+        opacity: 0,
+        duration: 0.9,
+        ease: "power3.out",
+        scrollTrigger: { trigger: root.current, start: "top 60%" },
+      });
 
-      gsap.set(panels, { autoAlpha: 0, yPercent: 30 });
-      gsap.set(panels[0], { autoAlpha: 1, yPercent: 0 });
-      gsap.set(dots[0], { "--on": 1 });
-      place(START_X);
-
-      // Walking legs, only while scrolling
-      const walk = gsap
-        .timeline({ repeat: -1, paused: true })
-        .to("[data-leg-a]", { rotate: 24, transformOrigin: "50% 0%", duration: 0.16, yoyo: true, repeat: 1, ease: "sine.inOut" })
-        .to("[data-leg-b]", { rotate: -24, transformOrigin: "50% 0%", duration: 0.16, yoyo: true, repeat: 1, ease: "sine.inOut" }, 0);
-      let idle: ReturnType<typeof setTimeout>;
-
-      // One scrubbed timeline drives everything, so every scroll position maps to exactly one state
-      const progress = { x: START_X };
-      const tl = gsap.timeline({
-        defaults: { ease: "none" },
-        scrollTrigger: {
-          trigger: root.current,
-          start: "top top",
-          end: "+=260%",
-          pin: true,
-          scrub: 0.6,
-          onUpdate: () => {
-            walk.play();
-            clearTimeout(idle);
-            idle = setTimeout(() => walk.pause(0), 150);
+      // Cards come in from their own side, icons draw themselves
+      gsap.utils.toArray<HTMLElement>("[data-step-card]").forEach((card) => {
+        const fromRight = card.dataset.side === "right" && window.innerWidth >= 768;
+        gsap
+          .timeline({ scrollTrigger: { trigger: card, start: "top 82%" } })
+          .from(card, { x: fromRight ? 80 : -80, opacity: 0, duration: 1, ease: "power3.out" })
+          .from(card.querySelectorAll("[data-icon] path"), { drawSVG: "0%", duration: 0.9, stagger: 0.1, ease: "power2.inOut" }, 0.25);
+      });
+      gsap.utils.toArray<HTMLElement>("[data-ghost]").forEach((g) => {
+        gsap.fromTo(
+          g,
+          { y: 50, opacity: 0 },
+          {
+            y: -50,
+            opacity: 1,
+            ease: "none",
+            scrollTrigger: { trigger: g, start: "top bottom", end: "bottom 40%", scrub: true },
           },
-        },
-        onUpdate: () => {
-          // The counter follows whichever step is currently showing
-          let i = 0;
-          panels.forEach((p, j) => {
-            if (Number(gsap.getProperty(p, "opacity")) > 0.5) i = j;
+        );
+      });
+
+      // The trail and the trekker. Rebuilt when the width changes.
+      let ctx: gsap.Context | undefined;
+      const setup = () => {
+        ctx?.revert();
+        ctx = gsap.context(() => {
+          const at = build();
+          gsap.set(pins, { "--on": 0 });
+          const tl = gsap.timeline({
+            defaults: { ease: "none" },
+            scrollTrigger: { trigger: route, start: "top 62%", end: "bottom 62%", scrub: 0.8 },
           });
-          countEl.textContent = String(i + 1).padStart(2, "0");
-        },
-      });
+          gsap.set(trekker, { motionPath: { path: line, align: line, alignOrigin: [0.5, 0.5], end: 0 } });
+          tl.fromTo(line, { drawSVG: "0%" }, { drawSVG: "100%", duration: 1 }, 0).to(
+            trekker,
+            { motionPath: { path: line, align: line, alignOrigin: [0.5, 0.5] }, duration: 1 },
+            0,
+          );
+          pins.forEach((pin, i) => tl.to(pin, { "--on": 1, duration: 0.02 }, Math.max(0, at[i] - 0.01)));
+        }, root);
+      };
+      setup();
 
-      tl.to(progress, { x: END_X, duration: 1, onUpdate: () => place(progress.x) }, 0);
-      CHECKPOINTS.forEach((c, i) => {
-        if (i === 0) return;
-        // reached as the trekker arrives (the summit step shows just before the top so it can be read)
-        const at = Math.min(0.92, (c.x - START_X) / (END_X - START_X));
-        tl.to(panels[i - 1], { autoAlpha: 0, yPercent: -30, duration: 0.04, ease: "power2.in" }, at - 0.045)
-          .fromTo(panels[i], { autoAlpha: 0, yPercent: 30 }, { autoAlpha: 1, yPercent: 0, duration: 0.05, ease: "power2.out" }, at)
-          .to(dots[i], { "--on": 1, duration: 0.03 }, at - 0.01);
+      let width = route.offsetWidth;
+      let timer: ReturnType<typeof setTimeout>;
+      const ro = new ResizeObserver(() => {
+        if (route.offsetWidth === width) return;
+        width = route.offsetWidth;
+        clearTimeout(timer);
+        timer = setTimeout(setup, 150);
       });
+      ro.observe(route);
 
-      return () => clearTimeout(idle);
+      return () => {
+        ro.disconnect();
+        clearTimeout(timer);
+        ctx?.revert();
+      };
     },
     { scope: root },
   );
 
   return (
-    <section ref={root} id="trail" className="relative h-svh overflow-hidden bg-forest">
-      {/* Warm glow rising from the ridge */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-[radial-gradient(ellipse_at_70%_100%,rgba(255,106,19,0.28),transparent_65%)]" />
+    <section ref={root} id="trail" className="relative overflow-hidden bg-forest pb-28 pt-28 text-bone md:pb-40 md:pt-36">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-[radial-gradient(ellipse_at_50%_100%,rgba(255,106,19,0.22),transparent_70%)]" />
 
-      <div className="relative z-10 mx-auto flex h-full max-w-7xl flex-col px-5 pt-24 md:px-8 md:pt-28">
-        <div className="flex flex-wrap items-start justify-between gap-6">
-          <div>
+      <div className="relative mx-auto max-w-7xl px-5 md:px-8">
+        <div className="grid gap-8 md:grid-cols-12 md:items-end">
+          <div className="md:col-span-8">
             <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.35em] text-ember">
               <span className="h-px w-8 bg-current" />
               How it works
             </p>
-            <h2
-              data-trail-title
-              className="mt-4 max-w-2xl font-display text-4xl font-semibold uppercase leading-[0.95] text-bone md:text-6xl"
-            >
+            <h2 data-trail-title className="mt-5 font-display text-5xl font-semibold uppercase leading-[0.92] md:text-7xl">
               From your doorstep to the <span className="font-brush normal-case text-ember">summit</span>
             </h2>
           </div>
-
-          <div className="text-right">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-sand/50">Elevation</p>
-            <p className="font-display text-5xl font-semibold leading-none text-bone tabular-nums md:text-7xl">
-              <span data-alt>{ALT_LOW}</span>
-              <span className="ml-1 text-2xl text-ember md:text-3xl">m</span>
-            </p>
-            <p className="mt-1 text-xs text-sand/50">Pune to Kalsubai summit</p>
-          </div>
-        </div>
-
-        {/* Active step */}
-        <div className="mt-8 flex items-start gap-5 md:mt-12">
-          <p className="font-display text-sm tracking-[0.2em] text-sand/50 md:pt-3">
-            <span data-step-count className="text-bone">
-              01
-            </span>{" "}
-            / 0{steps.length}
+          <p data-trail-sub className="max-w-sm text-base leading-relaxed text-sand/65 md:col-span-4 md:justify-self-end">
+            Four steps, one weekend. You bring your shoes and your appetite; we sort the transport, the food and the
+            first-aid.
           </p>
-          <div className="relative min-h-44 max-w-xl flex-1 md:min-h-52">
-            {steps.map((s, i) => (
-              <div key={s.title} data-step-panel className="absolute inset-x-0 top-0">
-                <p className="font-brush text-5xl text-ember md:text-6xl">0{i + 1}</p>
-                <h3 className="mt-1 font-display text-3xl font-semibold uppercase text-bone md:text-5xl">{s.title}</h3>
-                <p className="mt-3 max-w-lg text-sm leading-relaxed text-sand/75 md:text-lg">{s.body}</p>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
 
-      {/* Elevation profile; stretched to the full width, so the markers are positioned in HTML */}
-      <div className="absolute inset-x-0 bottom-0 h-[24vh] md:h-[40vh]">
-        <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
-          <defs>
-            <linearGradient id="trail-area" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#ff6a13" stopOpacity="0.32" />
-              <stop offset="1" stopColor="#ff6a13" stopOpacity="0" />
-            </linearGradient>
-            <clipPath id="trail-done">
-              <rect data-trail-clip x="0" y="0" width={START_X} height={H} />
-            </clipPath>
-          </defs>
-          <path d={AREA} fill="#1c1410" />
-          <path d={AREA} fill="url(#trail-area)" clipPath="url(#trail-done)" />
+      <div data-route className="relative mx-auto mt-20 max-w-6xl px-5 md:mt-28 md:px-8">
+        <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+          <path data-route-measure fill="none" stroke="none" />
           <path
-            d={LINE}
+            data-route-base
             fill="none"
             stroke="#f6efe6"
-            strokeOpacity="0.25"
+            strokeOpacity="0.18"
             strokeWidth="2"
-            strokeDasharray="3 9"
-            vectorEffect="non-scaling-stroke"
+            strokeDasharray="2 10"
+            strokeLinecap="round"
           />
-          <path
-            d={LINE}
-            fill="none"
-            stroke="#ff6a13"
-            strokeWidth="4"
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
-            clipPath="url(#trail-done)"
-          />
+          <path data-route-line fill="none" stroke="#ff6a13" strokeWidth="3" strokeLinecap="round" />
         </svg>
 
-        {CHECKPOINTS.map((c, i) => (
-          <div
-            key={c.label}
-            data-checkpoint
-            className="absolute -translate-x-1/2 -translate-y-1/2 [--on:0]"
-            style={{ left: `${(c.x / W) * 100}%`, top: `${(yAt(c.x) / H) * 100}%` }}
-          >
-            <span
-              className="block size-4 rounded-full border-2 border-bone"
-              style={{
-                background: "color-mix(in srgb, #ff6a13 calc(var(--on) * 100%), #0c0a09)",
-                boxShadow: "0 0 0 calc(var(--on) * 8px) rgba(255,106,19,0.25)",
-              }}
-            />
-            <span
-              className="absolute bottom-full left-1/2 mb-3 hidden -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.2em] md:block"
-              style={{ color: "color-mix(in srgb, #fffaf3 calc(var(--on) * 100%), #6b5f55)" }}
-            >
-              0{i + 1} · {c.label}
-            </span>
-          </div>
-        ))}
+        {/* Start */}
+        <div className="relative flex items-center gap-4 md:flex-col md:gap-3">
+          <Pin start />
+          <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-sand/60">Your city</p>
+        </div>
 
-        {/* Trekker, feet on the trail */}
-        <div data-hiker className="absolute -translate-x-1/2 -translate-y-full" style={{ left: "8.3%", top: "90%" }}>
-          <svg viewBox="-12 -30 24 32" className="h-10 w-8 overflow-visible drop-shadow-[0_0_10px_rgba(255,178,30,0.6)] md:h-12 md:w-10" aria-hidden>
-            <g fill="none" stroke="#ffb21e" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-              <line data-leg-a x1="0" y1="-11" x2="-3.5" y2="0" />
-              <line data-leg-b x1="0" y1="-11" x2="3.5" y2="0" />
-              <line x1="0" y1="-11" x2="0" y2="-21" />
-              <line x1="0" y1="-18" x2="5.5" y2="-13" />
-              <line x1="7" y1="-23" x2="7" y2="0" strokeWidth="1.6" />
-            </g>
-            <rect x="-7" y="-21.5" width="5.5" height="9.5" rx="1.6" fill="#ff6a13" />
-            <circle cx="0" cy="-25" r="3.6" fill="#ffb21e" />
-          </svg>
+        <ol className="mt-16 space-y-16 md:mt-10 md:space-y-6">
+          {steps.map((s, i) => {
+            const right = i % 2 === 1;
+            const meta = META[i];
+            return (
+              <li key={s.title} className="relative grid pl-14 md:grid-cols-2 md:gap-40 md:pl-0">
+                <div className="absolute left-0 top-9 md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2">
+                  <Pin />
+                </div>
+
+                <article
+                  data-step-card
+                  data-side={right ? "right" : "left"}
+                  className={`relative rounded-[28px] border border-sand/10 bg-moss/80 p-7 backdrop-blur-sm md:row-start-1 md:p-9 ${
+                    right ? "md:col-start-2" : "md:col-start-1"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-ember">{meta.when}</p>
+                      <p className="mt-2 font-brush text-5xl leading-none text-sun">0{i + 1}</p>
+                    </div>
+                    <svg data-icon viewBox="0 0 48 48" className="size-12 shrink-0 text-sand/80 md:size-14" aria-hidden>
+                      {ICONS[meta.icon].map((d) => (
+                        <path
+                          key={d}
+                          d={d}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      ))}
+                    </svg>
+                  </div>
+                  <h3 className="mt-5 font-display text-3xl font-semibold uppercase md:text-4xl">{s.title}</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-sand/70 md:text-base">{s.body}</p>
+                </article>
+
+                {/* Big outlined step number in the empty half */}
+                <div
+                  aria-hidden
+                  className={`hidden items-center md:row-start-1 md:flex ${
+                    right ? "md:col-start-1 md:justify-end" : "md:col-start-2 md:justify-start"
+                  }`}
+                >
+                  <span
+                    data-ghost
+                    className="font-display text-[11rem] font-semibold leading-none text-transparent [-webkit-text-stroke:1.5px_rgba(246,239,230,0.14)]"
+                  >
+                    0{i + 1}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* Finish */}
+        <div className="relative mt-16 flex flex-col items-start gap-5 md:mt-12 md:items-center md:text-center">
+          <div className="flex items-center gap-4 md:flex-col md:gap-3">
+            <Pin end />
+            <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-sand/60">Summit</p>
+          </div>
+          <p className="max-w-md pl-14 font-brush text-4xl text-bone md:pl-0 md:text-5xl">See you at the top.</p>
+          <Link
+            href="/trips"
+            className="ml-14 inline-flex items-center gap-2 rounded-full bg-ember px-6 py-3 text-sm font-semibold text-bone transition hover:bg-sun hover:text-ink md:ml-0"
+          >
+            Find your first trek →
+          </Link>
+        </div>
+
+        {/* Trekker, moved along the trail by the scroll */}
+        <div data-trekker className="pointer-events-none absolute left-0 top-0 z-20">
+          <span className="absolute -inset-3 animate-ping rounded-full bg-sun/30" />
+          <span className="relative block size-5 rounded-full border-[3px] border-forest bg-sun shadow-[0_0_24px_6px_rgba(255,178,30,0.55)]" />
         </div>
       </div>
     </section>
+  );
+}
+
+/** A point on the trail. It lights up once the trekker has passed it. */
+function Pin({ start, end }: { start?: boolean; end?: boolean }) {
+  return (
+    <span data-pin className="relative z-10 grid size-10 shrink-0 place-items-center [--on:0]">
+      <span
+        className="absolute inset-0 rounded-full border-2"
+        style={{
+          borderColor: "color-mix(in srgb, #ff6a13 calc(var(--on) * 100%), rgba(246,239,230,0.25))",
+          background: "color-mix(in srgb, #ff6a13 calc(var(--on) * 100%), #0c0a09)",
+          boxShadow: "0 0 0 calc(var(--on) * 10px) rgba(255,106,19,0.18)",
+        }}
+      />
+      {end ? (
+        <svg viewBox="0 0 20 20" className="relative size-4" aria-hidden>
+          <path d="M5 18 V3 L15 6.5 L5 10" fill="none" stroke="#fffaf3" strokeWidth="2" strokeLinejoin="round" />
+        </svg>
+      ) : start ? (
+        <span className="relative size-2.5 rounded-full bg-bone" />
+      ) : (
+        <span className="relative size-2 rounded-full bg-bone" />
+      )}
+    </span>
   );
 }

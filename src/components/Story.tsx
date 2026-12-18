@@ -1,10 +1,46 @@
 "use client";
 
 import { useRef } from "react";
-import { gsap, SplitText, useGSAP, prefersReducedMotion } from "@/lib/gsap";
-import { stats } from "@/lib/data";
-import { photos } from "@/lib/photos";
+import { gsap, ScrollTrigger, SplitText, useGSAP, prefersReducedMotion } from "@/lib/gsap";
+import { getDestination, stats } from "@/lib/data";
+import { photos, type Photo } from "@/lib/photos";
 import { PhotoImg } from "./PhotoImg";
+
+type Slide = { photo: Photo; name: string; marathi?: string };
+
+const place = (slug: string): Slide => {
+  const d = getDestination(slug)!;
+  return { photo: d.photo, name: d.name, marathi: d.marathi };
+};
+
+// Two strips of photos that drift in opposite directions, like the reviews
+const strips: Slide[][] = [
+  [
+    { photo: photos.trekker, name: "On the trail" },
+    place("kalsubai"),
+    place("harishchandragad"),
+    { photo: photos.monsoon, name: "Monsoon stream, Rajmachi" },
+    place("lohagad"),
+    { photo: photos.valley, name: "Across the lake" },
+    place("raigad"),
+  ],
+  [
+    { photo: photos.hills, name: "Sahyadri hills" },
+    place("sinhagad"),
+    { photo: photos.cliffs, name: "From Kokankada" },
+    place("ratangad"),
+    place("torna"),
+    place("andharban"),
+    place("devkund"),
+    place("rajmachi"),
+  ],
+];
+
+// Mixed widths so the strips don't look like a grid
+const SIZES = [
+  ["h-64 w-[72vw] md:h-[26rem] md:w-[520px]", "h-64 w-[52vw] md:h-[26rem] md:w-[340px]", "h-64 w-[64vw] md:h-[26rem] md:w-[440px]"],
+  ["h-44 w-[48vw] md:h-72 md:w-[300px]", "h-44 w-[62vw] md:h-72 md:w-[420px]", "h-44 w-[54vw] md:h-72 md:w-[360px]"],
+];
 
 export default function Story() {
   const root = useRef<HTMLElement>(null);
@@ -56,24 +92,47 @@ export default function Story() {
         });
       });
 
-      // Collage: each photo unmasks, then moves at its own speed
-      gsap.utils.toArray<HTMLElement>("[data-collage]").forEach((el) => {
+      // Photo strips loop forever: each holds its photos twice, so shifting by 50% is seamless.
+      // They speed up with scroll and slow to a stop under the mouse.
+      const rows = gsap.utils.toArray<HTMLElement>("[data-strip]").map((row, i) =>
         gsap.fromTo(
-          el,
-          { clipPath: "inset(30% 10% 30% 10% round 24px)", opacity: 0 },
-          {
-            clipPath: "inset(0% 0% 0% 0% round 24px)",
-            opacity: 1,
-            duration: 1.4,
-            ease: "power4.out",
-            scrollTrigger: { trigger: el, start: "top 85%" },
-          },
-        );
-        gsap.to(el, {
-          yPercent: -Number(el.dataset.speed) * 100,
-          ease: "none",
-          scrollTrigger: { trigger: "[data-collage-wrap]", start: "top bottom", end: "bottom top", scrub: true },
-        });
+          row,
+          { xPercent: i % 2 ? -50 : 0 },
+          { xPercent: i % 2 ? 0 : -50, ease: "none", duration: i % 2 ? 70 : 60, repeat: -1 },
+        ),
+      );
+      let hovered = false;
+      const speed = { v: 1 };
+      const apply = () => rows.forEach((r) => r.timeScale(hovered ? 0 : speed.v));
+      ScrollTrigger.create({
+        trigger: "[data-strips]",
+        start: "top bottom",
+        end: "bottom top",
+        onUpdate: (self) => {
+          speed.v = Math.min(5, 1 + Math.abs(self.getVelocity()) / 300);
+          gsap.to(speed, { v: 1, duration: 1.2, ease: "power2.out", overwrite: true, onUpdate: apply });
+          apply();
+        },
+      });
+      const strip = root.current!.querySelector<HTMLElement>("[data-strips]")!;
+      const ease = (to: number) => rows.forEach((r) => gsap.to(r, { timeScale: to, duration: 0.6, ease: "power2.out" }));
+      strip.addEventListener("pointerenter", (e) => {
+        if (e.pointerType !== "mouse") return;
+        hovered = true;
+        ease(0);
+      });
+      strip.addEventListener("pointerleave", () => {
+        hovered = false;
+        ease(1);
+      });
+
+      gsap.from("[data-strip-row]", {
+        xPercent: (i) => (i % 2 ? -12 : 12),
+        opacity: 0,
+        duration: 1.4,
+        stagger: 0.15,
+        ease: "power3.out",
+        scrollTrigger: { trigger: "[data-strips]", start: "top 85%" },
       });
 
       gsap.from("[data-stat]", {
@@ -118,16 +177,33 @@ export default function Story() {
         </p>
       </div>
 
-      <div data-collage-wrap className="relative mx-auto mt-24 grid max-w-7xl grid-cols-12 items-start gap-4 md:mt-36 md:gap-6">
-        <div data-collage data-speed="0.05" className="relative col-span-7 aspect-[4/5] overflow-hidden rounded-3xl md:col-span-5">
-          <PhotoImg photo={photos.trekker} width={960} />
-        </div>
-        <div data-collage data-speed="0.25" className="relative col-span-5 mt-24 aspect-[3/4] overflow-hidden rounded-3xl md:col-span-3 md:mt-40">
-          <PhotoImg photo={photos.harishchandragad} width={960} />
-        </div>
-        <div data-collage data-speed="0.12" className="relative col-span-12 aspect-[16/10] overflow-hidden rounded-3xl md:col-span-4 md:mt-12">
-          <PhotoImg photo={photos.hills} width={960} />
-        </div>
+      {/* Full-bleed photo strips */}
+      <div data-strips className="relative -mx-5 mt-24 space-y-4 overflow-hidden md:-mx-8 md:mt-36 md:space-y-6" aria-label="Photos from our treks">
+        {strips.map((row, r) => (
+          <div key={r} data-strip-row className="flex">
+            <div data-strip className="flex shrink-0 gap-4 pr-4 md:gap-6 md:pr-6">
+              {[...row, ...row].map((s, i) => (
+                <figure
+                  key={i}
+                  aria-hidden={i >= row.length}
+                  className={`group relative shrink-0 overflow-hidden rounded-3xl ${SIZES[r][(i % row.length) % SIZES[r].length]}`}
+                >
+                  <PhotoImg
+                    photo={s.photo}
+                    width={960}
+                    sizes="(min-width: 768px) 520px, 72vw"
+                    className="transition-transform duration-700 ease-out group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" />
+                  <figcaption className="absolute inset-x-4 bottom-4 flex flex-col-reverse items-start gap-1 md:inset-x-5 md:bottom-5 md:flex-row md:items-end md:justify-between md:gap-3">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-bone md:text-xs">{s.name}</span>
+                    {s.marathi && <span className="font-marathi text-xl leading-none text-sun md:text-2xl">{s.marathi}</span>}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
 
       <div data-stats className="relative mx-auto mt-24 max-w-7xl md:mt-36">

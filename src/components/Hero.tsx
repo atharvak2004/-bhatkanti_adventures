@@ -256,7 +256,7 @@ export default function Hero() {
           ))}
         </div>
 
-        <div data-sun-wrap className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2">
+        <div data-sun-wrap className="absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 md:top-[58%]">
           <div
             data-sun
             className="size-[20vmin] rounded-full"
@@ -366,7 +366,9 @@ function Layer({ layer }: { layer: (typeof layers)[number] }) {
     <div data-layer={layer.id} className="absolute inset-0 will-change-transform">
       <svg
         data-layer-inner
-        className="absolute inset-0 h-full w-full"
+        // On phones only a narrow slice of the ridge shows. Widen the fort's layer and anchor it right,
+        // so the summit and its fort sit inside the screen instead of on the edge.
+        className={`absolute inset-0 h-full w-full ${layer.fort ? "max-md:left-auto max-md:w-[180%]" : ""}`}
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="xMidYMax slice"
         aria-hidden
