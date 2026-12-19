@@ -2,6 +2,7 @@
   "_howToEdit": [
     "All the site's content lives in this file. Edit it, save, then commit and push: Vercel rebuilds the site in about a minute.",
     "site.whatsapp is the country code and number, digits only (e.g. 919876543210). site.url is the website address search engines are told to use.",
+    "site.shareImage is the picture shown when a page without its own photo is shared on WhatsApp, Instagram or X. Use a 1200 x 630 image in public/ (currently /og-image.jpg). Destination and trip pages use their destination photo instead.",
     "Photos are listed once under \"photos\" and used everywhere else by their name (e.g. \"photo\": \"kalsubai\").",
     "To use your own photo: put it in public/photos/ and set \"file\" to \"/photos/your-photo.jpg\". \"w\" and \"h\" (pixel width and height) are optional; \"credit\" is only needed for photos that need one.",
     "difficulty is 1 (Easy), 2 (Moderate) or 3 (Challenging). Trip \"type\" is \"Day trek\", \"Night trek\" or \"Weekend\". Destination \"kind\" is \"Fort\", \"Peak\", \"Jungle\" or \"Waterfall\".",
@@ -15,7 +16,13 @@
     "url": "https://www.bhatkantiadventures.com",
     "whatsapp": "910000000000",
     "email": "hello@example.com",
-    "instagram": "https://instagram.com/bhatkanti_adventures"
+    "instagram": "https://instagram.com/bhatkanti_adventures",
+    "shareImage": {
+      "file": "/og-image.jpg",
+      "alt": "Bhatkanti Adventures logo: a trekker on a summit at sunset inside a compass",
+      "w": 1200,
+      "h": 630
+    }
   },
   "seo": {
     "keywords": [

@@ -4,6 +4,9 @@ import { photoUrl, type Photo } from "./photos";
 import { site } from "./site";
 import content from "../../public/content.json";
 
+/** The picture shown when a page without its own photo is shared. */
+export const shareImage: Photo = site.shareImage;
+
 /** Search keywords for the site as a whole, from content.json ("seo.keywords"). */
 export const siteKeywords: string[] = content.seo.keywords;
 
@@ -22,7 +25,12 @@ type PageInput = {
 /** Title, description, keywords, canonical URL and link-preview tags for one page. */
 export function pageMeta({ title, description, path, keywords = [], image }: PageInput): Metadata {
   const fullTitle = `${title} · ${site.name}`;
-  const images = image ? [{ url: photoUrl(image, 1280), alt: image.alt }] : undefined;
+  // Pages without a photo of their own use the share card from content.json ("site.shareImage")
+  const shared = image ?? shareImage;
+  // Wikimedia photos are served 1280px wide, so report that size rather than the original's
+  const scale = shared.w && shared.w > 1280 && !shared.file.startsWith("/") ? 1280 / shared.w : 1;
+  const size = shared.w && shared.h ? { width: Math.round(shared.w * scale), height: Math.round(shared.h * scale) } : {};
+  const images = [{ url: photoUrl(shared, 1280), alt: shared.alt, ...size }];
   return {
     title,
     description,
@@ -37,7 +45,7 @@ export function pageMeta({ title, description, path, keywords = [], image }: Pag
       description,
       images,
     },
-    twitter: { card: images ? "summary_large_image" : "summary", title: fullTitle, description, images },
+    twitter: { card: "summary_large_image", title: fullTitle, description, images },
   };
 }
 

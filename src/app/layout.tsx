@@ -5,7 +5,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import ScrollRefresh from "@/components/ScrollRefresh";
 import { site } from "@/lib/site";
-import { siteKeywords } from "@/lib/seo";
+import { shareImage, siteKeywords } from "@/lib/seo";
 
 // Fonts picked to match the Bhatkanti badge: condensed headings, brush lettering, bold Devanagari.
 const oswald = Oswald({
@@ -46,7 +46,9 @@ export const metadata: Metadata = {
     locale: "en_IN",
     title: "Bhatkanti Adventures · Treks near Pune & Mumbai",
     description: "Weekend treks, night treks and fort camping in the Sahyadris, with pickups from Pune and Mumbai.",
+    images: [{ url: shareImage.file, alt: shareImage.alt, width: shareImage.w, height: shareImage.h }],
   },
+  twitter: { card: "summary_large_image", images: [{ url: shareImage.file, alt: shareImage.alt }] },
 };
 
 export const viewport: Viewport = {
