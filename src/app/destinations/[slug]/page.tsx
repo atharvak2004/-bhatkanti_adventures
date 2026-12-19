@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { destinationMeta } from "@/lib/seo";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import DestinationDetail from "@/components/pages/DestinationDetail";
@@ -12,7 +13,7 @@ export async function generateMetadata({ params }: PageProps<"/destinations/[slu
   const { slug } = await params;
   const dest = getDestination(slug);
   if (!dest) return {};
-  return { title: `${dest.name} (${dest.kind})`, description: dest.summary };
+  return destinationMeta(dest);
 }
 
 // params are read inside Suspense so the route's shell can be shared across links (instant navigation).

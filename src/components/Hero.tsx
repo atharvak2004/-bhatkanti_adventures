@@ -256,7 +256,7 @@ export default function Hero() {
           ))}
         </div>
 
-        <div data-sun-wrap className="absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 md:top-[44%] lg:top-[54%]">
+        <div data-sun-wrap className="absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 md:top-[44%] lg:left-[57%] lg:top-[47%]">
           <div
             data-sun
             className="size-[20vmin] rounded-full"

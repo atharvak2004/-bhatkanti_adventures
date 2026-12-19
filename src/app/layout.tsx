@@ -4,6 +4,8 @@ import "./globals.css";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import ScrollRefresh from "@/components/ScrollRefresh";
+import { site } from "@/lib/site";
+import { siteKeywords } from "@/lib/seo";
 
 // Fonts picked to match the Bhatkanti badge: condensed headings, brush lettering, bold Devanagari.
 const oswald = Oswald({
@@ -29,12 +31,22 @@ const yatra = Yatra_One({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(site.url),
+  applicationName: site.name,
   title: {
-    default: "Bhatkanti Adventures · Trek the Sahyadris",
+    default: "Bhatkanti Adventures · Treks near Pune & Mumbai in the Sahyadris",
     template: "%s · Bhatkanti Adventures",
   },
   description:
-    "Bhatkanti Adventures is a trekking community exploring the forts, ridges and forests of the Sahyadris. Night treks, monsoon trails and weekend camping.",
+    "Weekend treks, night treks and fort camping near Pune and Mumbai. Bhatkanti Adventures is a Pune trekking group exploring the forts and peaks of the Sahyadris.",
+  keywords: siteKeywords,
+  openGraph: {
+    type: "website",
+    siteName: site.name,
+    locale: "en_IN",
+    title: "Bhatkanti Adventures · Treks near Pune & Mumbai",
+    description: "Weekend treks, night treks and fort camping in the Sahyadris, with pickups from Pune and Mumbai.",
+  },
 };
 
 export const viewport: Viewport = {

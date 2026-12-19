@@ -1,10 +1,7 @@
-// Replace with your real contact details.
-export const site = {
-  name: "Bhatkanti Adventures",
-  whatsapp: "910000000000", // country code + number, digits only
-  email: "hello@example.com",
-  instagram: "https://instagram.com/bhatkanti_adventures",
-};
+// Contact details and the site address come from public/content.json ("site").
+import content from "../../public/content.json";
+
+export const site = content.site;
 
 export const whatsappLink = (text: string) =>
   `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(text)}`;
